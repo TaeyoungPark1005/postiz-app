@@ -529,6 +529,8 @@ export class InstagramProvider
     console.log('in progress', id);
     const isStory = firstPost.settings.post_type === 'story';
     const isTrialReel = !!firstPost.settings.is_trial_reel;
+    const aiGenerated =
+      firstPost.settings.made_with_ai === true ? `&is_ai_generated=true` : ``;
     const medias = await Promise.all(
       firstPost?.media?.map(async (m) => {
         const caption =
@@ -585,6 +587,7 @@ export class InstagramProvider
 
         // 캐러셀은 부모 컨테이너가 태그를 갖는다(아래 CAROUSEL 분기 참고).
         // 자식에 중복으로 붙이면 Instagram 이 거부하므로 여기선 제외한다.
+        // AI 생성 표시(is_ai_generated)도 같은 이유로 부모에만 붙인다.
         const isCarouselChild = (firstPost?.media?.length || 0) > 1 && !isStory;
 
         // 사람 태그. 스토리에는 적용되지 않는다. 영상은 x/y 좌표를 받지 않고
@@ -616,7 +619,9 @@ export class InstagramProvider
 
         const { id: photoId } = await (
           await this.fetch(
-            `https://${type}/v20.0/${id}/media?${mediaType}${isCarousel}${collaborators}${trialParams}${coverUrl}${userTags}${locationId}${altText}&access_token=${accessToken}${caption}`,
+            `https://${type}/v20.0/${id}/media?${mediaType}${isCarousel}${collaborators}${trialParams}${coverUrl}${userTags}${locationId}${altText}${
+              isCarouselChild ? `` : aiGenerated
+            }&access_token=${accessToken}${caption}`,
             {
               method: 'POST',
             }
@@ -722,7 +727,7 @@ export class InstagramProvider
             firstPost?.message
           )}&media_type=CAROUSEL&children=${encodeURIComponent(
             medias.join(',')
-          )}${carouselUserTags}${carouselLocationId}&access_token=${accessToken}`,
+          )}${carouselUserTags}${carouselLocationId}${aiGenerated}&access_token=${accessToken}`,
           {
             method: 'POST',
           }

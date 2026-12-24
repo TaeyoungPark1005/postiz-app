@@ -132,6 +132,15 @@ const InstagramCollaborators: FC<{
           />
         </div>
       )}
+
+      <div className="mt-[18px]">
+        <Checkbox
+          {...register('made_with_ai', {
+            value: false,
+          })}
+          label={t('label_made_with_ai', 'Made with AI')}
+        />
+      </div>
     </>
   );
 };

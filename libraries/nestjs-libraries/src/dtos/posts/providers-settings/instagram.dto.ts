@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDefined,
   IsIn,
   IsString,
@@ -66,4 +67,10 @@ export class InstagramDto {
   @IsString()
   @MaxLength(1000)
   alt_text?: string;
+
+  // AI 생성 표시(is_ai_generated). 게시물에 "AI 정보" 라벨이 붙는다.
+  // 게시 뒤에는 API 로 바꿀 수 없으므로 컨테이너 생성 때 넘긴다.
+  @IsOptional()
+  @IsBoolean()
+  made_with_ai?: boolean;
 }
