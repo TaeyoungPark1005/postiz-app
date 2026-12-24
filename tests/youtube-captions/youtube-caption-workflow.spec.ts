@@ -41,7 +41,7 @@ describe('YouTube caption child workflow dispatch', () => {
     const startChild = jest.fn(async (captionTrack, options) => {
       calls.push(`started:${captionTrack.language}`);
       expect(options.parentClosePolicy).toBe('ABANDON');
-      expect(options.taskQueue).toBe('youtube');
+      expect(options.taskQueue).toBe('main');
     });
 
     await completePostAndStartYoutubeCaptions({

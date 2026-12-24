@@ -203,7 +203,7 @@ describe('YoutubeCaptionService', () => {
       'youtubeCaptionWorkflow',
       expect.objectContaining({
         args: [{ trackId: 'track-en' }],
-        taskQueue: 'youtube',
+        taskQueue: 'main',
         workflowId: 'youtube-caption:post-1:en-US:1',
         workflowIdConflictPolicy: 'USE_EXISTING',
       })

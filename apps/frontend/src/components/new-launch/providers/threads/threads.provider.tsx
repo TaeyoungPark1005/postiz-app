@@ -10,6 +10,7 @@ import { Select } from '@gitroom/react/form/select';
 import { Input } from '@gitroom/react/form/input';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { ThreadsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/threads.dto';
+import { Checkbox } from '@gitroom/react/form/checkbox';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
 const replyControl = [
@@ -33,6 +34,13 @@ const SettingsComponent: FC = () => {
 
   return (
     <>
+      <div className="mb-5">
+        <Checkbox
+          label={t('label_made_with_ai', 'Made with AI')}
+          {...register('made_with_ai')}
+        />
+      </div>
+
       <ThreadFinisher />
 
       <Select
@@ -76,40 +84,5 @@ export default withProvider<ThreadsDto>({
   SettingsComponent: SettingsComponent,
   CustomPreviewComponent: undefined,
   dto: ThreadsDto,
-  checkValidity: async ([firstPost, ...otherPosts] = [], settings) => {
-    // 토픽 태그는 마침표와 앰퍼샌드를 허용하지 않는다.
-    if (settings?.topic_tag && /[.&]/.test(settings.topic_tag)) {
-      return 'Topic tag cannot contain periods or ampersands';
-    }
-
-    // 링크 미리보기는 미디어가 없는 텍스트 전용 포스트에서만 동작한다.
-    if (settings?.link_attachment && (firstPost?.length ?? 0) > 0) {
-      return 'Link attachment is only supported on text-only posts';
-    }
-
-    const checkVideosLength = await Promise.all(
-      firstPost
-        ?.filter((f) => (f?.path?.indexOf?.('mp4') ?? -1) > -1)
-        ?.flatMap((p) => p?.path)
-        ?.map((p) => {
-          return new Promise<number>((res) => {
-            const video = document.createElement('video');
-            video.preload = 'metadata';
-            video.src = p;
-            video.addEventListener('loadedmetadata', () => {
-              res(video.duration);
-            });
-          });
-        }) ?? []
-    );
-
-    for (const video of checkVideosLength) {
-      if (video > 300) {
-        return 'Video should be maximum 300 seconds (5 minutes)';
-      }
-    }
-
-    return true;
-  },
   maximumCharacters: 500,
 });

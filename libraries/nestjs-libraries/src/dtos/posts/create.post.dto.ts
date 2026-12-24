@@ -12,7 +12,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { MediaDto } from '@gitroom/nestjs-libraries/dtos/media/media.dto';
 import {
   allProviders,
@@ -20,6 +20,7 @@ import {
   EmptySettings,
 } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
 import { ValidContent } from '@gitroom/helpers/utils/valid.images';
+import { sanitizePostContent } from '@gitroom/helpers/utils/sanitize.post.content';
 
 export class Integration {
   @IsDefined()
@@ -31,6 +32,7 @@ export class PostContent {
   @IsDefined()
   @IsString()
   @Validate(ValidContent)
+  @Transform(({ value }) => sanitizePostContent(value))
   content: string;
 
   @IsOptional()
@@ -65,6 +67,16 @@ export class Post {
   @IsOptional()
   @IsString()
   group: string;
+
+  // a channel that keeps a date of its own, the others use the post date
+  @IsOptional()
+  @IsDateString()
+  date?: string;
+
+  // the automation that answers the comments of this post, empty removes it
+  @IsOptional()
+  @IsString()
+  automationId?: string;
 
   @ValidateIf((o) => o.type !== 'draft')
   @ValidateNested()
@@ -108,6 +120,11 @@ export class CreatePostDto {
   @IsOptional()
   @IsNumber()
   inter?: number;
+
+  // no longer needed to publish an already-PUBLISHED post again, accepted and ignored
+  @IsOptional()
+  @IsBoolean()
+  republish?: boolean;
 
   @IsDefined()
   @IsDateString()

@@ -4,9 +4,14 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { IUploadProvider } from '@gitroom/nestjs-libraries/upload/upload.interface';
-import { validateSrtFile } from './srt.validation';
+import { MAX_SRT_FILE_SIZE, validateSrtFile } from './srt.validation';
 
 export const CAPTION_STORAGE = Symbol('CAPTION_STORAGE');
+
+// Captions are the only upload still buffered in memory: refused past the cap
+export const captionUploadOptions = {
+  limits: { fileSize: MAX_SRT_FILE_SIZE, files: 1 },
+};
 
 export type CaptionAsset = {
   path: string;
@@ -24,7 +29,7 @@ export class CaptionUploadService {
   async upload(file: Express.Multer.File): Promise<CaptionAsset> {
     validateSrtFile(file);
 
-    const uploaded = await this.storage.uploadFile({
+    const uploaded = await this.storage.uploadCaption({
       ...file,
       mimetype: 'application/x-subrip',
     });

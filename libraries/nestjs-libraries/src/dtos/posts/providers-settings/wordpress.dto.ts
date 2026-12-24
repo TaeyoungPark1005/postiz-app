@@ -1,7 +1,11 @@
 import {
+  IsArray,
   IsDefined,
+  IsIn,
+  IsNumber,
   IsOptional,
   IsString,
+  Matches,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -21,5 +25,23 @@ export class WordpressDto {
 
   @IsString()
   @IsDefined()
+  @Matches(/^[\w-]+$/, {
+    message: 'Post type must be one of the post types of the connected site',
+  })
   type: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsNumber({}, { each: true })
+  categories?: number[];
+
+  @IsOptional()
+  @IsArray()
+  @IsNumber({}, { each: true })
+  tags?: number[];
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['publish', 'draft', 'pending', 'private'])
+  status?: string;
 }

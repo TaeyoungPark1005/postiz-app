@@ -1,4 +1,14 @@
-import { IsIn, IsOptional, IsString, IsUrl, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUrl,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+import { JSONSchema } from 'class-validator-jsonschema';
 
 // Threads API 2026 업데이트로 컨테이너 생성 시 받을 수 있게 된 옵션들.
 // 모두 선택값이라 값이 있을 때만 provider 가 파라미터를 붙인다.
@@ -29,4 +39,12 @@ export class ThreadsDto {
   @IsOptional()
   @IsString()
   thread_finisher?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  @JSONSchema({
+    description:
+      'Labels the post as AI generated (Threads shows the "AI info" label). Works for text, image, video and carousel posts.',
+  })
+  made_with_ai?: boolean;
 }

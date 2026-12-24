@@ -22,6 +22,8 @@ describe('NoAuthIntegrationsController reconnect token persistence', () => {
     mockRedisGet.mockImplementation(async (key: string) => {
       const values: Record<string, string | null> = {
         'login:oauth-state': 'code-verifier',
+        'provider:oauth-state': 'youtube',
+        'browser:oauth-state': 'browser-1',
         'organization:oauth-state': 'org-1',
         'refresh:oauth-state': 'youtube-channel-1',
         'onboarding:oauth-state': null,
@@ -62,6 +64,9 @@ describe('NoAuthIntegrationsController reconnect token persistence', () => {
       createOrUpdateIntegration: jest
         .fn()
         .mockResolvedValue({ id: 'integration-1' }),
+      getIntegrationByInternalId: jest
+        .fn()
+        .mockResolvedValue({ providerIdentifier: 'youtube' }),
     };
     const refreshIntegrationService = {
       startRefreshWorkflow: jest.fn().mockResolvedValue(undefined),
@@ -77,7 +82,8 @@ describe('NoAuthIntegrationsController reconnect token persistence', () => {
       integrationManager as any,
       integrationService as any,
       refreshIntegrationService as any,
-      organizationService as any
+      organizationService as any,
+      {} as any
     );
 
     await controller.connectSocialMedia('youtube', {
@@ -85,7 +91,7 @@ describe('NoAuthIntegrationsController reconnect token persistence', () => {
       code: 'oauth-code',
       timezone: '540',
       refresh: 'youtube-channel-1',
-    });
+    } as any, { cookies: { connect: 'browser-1' } } as any);
 
     expect(provider.reConnect).toHaveBeenCalledWith(
       'google-user-1',
@@ -108,7 +114,9 @@ describe('NoAuthIntegrationsController reconnect token persistence', () => {
       false,
       'youtube-channel-1',
       540,
-      undefined
+      undefined,
+      // 다시 연결한 구글 로그인이 채널의 root 로 저장된다
+      'google-user-1'
     );
   });
 });

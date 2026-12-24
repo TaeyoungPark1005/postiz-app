@@ -36,6 +36,15 @@ const CloseContext = createContext({
   close: {} as any,
   setMedia: {} as any,
 });
+// the AI images still in the design, so their credits point at the saved media
+const aiCreditIds = (elements: any[]): string[] => [
+  ...new Set(
+    elements.flatMap((element) => [
+      ...(element.custom?.creditId ? [element.custom.creditId] : []),
+      ...aiCreditIds(element.children || []),
+    ])
+  ),
+];
 const ActionControls = ({ store }: any) => {
   const t = useT();
   const close = useContext(CloseContext);
@@ -56,6 +65,10 @@ const ActionControls = ({ store }: any) => {
           formData.append('file', blob, 'media.png');
           if (selectedWorkspaceId) {
             formData.append('workspaceId', selectedWorkspaceId);
+          }
+          const creditIds = aiCreditIds(store.toJSON().pages);
+          if (creditIds.length) {
+            formData.append('creditIds', creditIds.join(','));
           }
           const data = await (
             await fetch('/media/upload-simple', {

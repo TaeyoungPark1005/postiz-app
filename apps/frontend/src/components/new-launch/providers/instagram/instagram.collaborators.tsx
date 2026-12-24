@@ -13,6 +13,8 @@ import { InstagramDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-set
 import { InstagramCollaboratorsTags } from '@gitroom/frontend/components/new-launch/providers/instagram/instagram.tags';
 import { InstagramUserTags } from '@gitroom/frontend/components/new-launch/providers/instagram/instagram.user.tags';
 import { MediaComponent } from '@gitroom/frontend/components/media/media.component';
+import { InstagramAudioSelector } from '@gitroom/frontend/components/new-launch/providers/instagram/instagram.audio';
+import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { InstagramPreview } from '@gitroom/frontend/components/new-launch/providers/instagram/instagram.preview';
 const postType = [
@@ -41,8 +43,12 @@ const InstagramCollaborators: FC<{
 }> = (props) => {
   const t = useT();
   const { watch, register, formState, control } = useSettings();
+  const { integration } = useIntegration();
   const postCurrentType = watch('post_type');
   const isTrialReel = watch('is_trial_reel');
+  // The Audio API and the paid partnership label are only available with
+  // Facebook Login, not Instagram Login
+  const isFacebookLogin = integration?.identifier === 'instagram';
   return (
     <>
       <Select
@@ -99,6 +105,19 @@ const InstagramCollaborators: FC<{
       )}
 
       {postCurrentType === 'post' && (
+        <div className="mt-[18px]">
+          <InstagramAudioSelector
+            label={t(
+              'instagram_audio_label',
+              'Audio (Reels only - single video)'
+            )}
+            disabled={!isFacebookLogin}
+            {...register('audio')}
+          />
+        </div>
+      )}
+
+      {postCurrentType === 'post' && (
         <div className="mt-[18px] flex flex-col gap-[18px]">
           <Checkbox
             {...register('is_trial_reel', {
@@ -135,12 +154,19 @@ const InstagramCollaborators: FC<{
 
       <div className="mt-[18px]">
         <Checkbox
-          {...register('made_with_ai', {
-            value: false,
-          })}
           label={t('label_made_with_ai', 'Made with AI')}
+          {...register('made_with_ai')}
         />
       </div>
+
+      {isFacebookLogin && (
+        <div className="mt-[18px]">
+          <Checkbox
+            label={t('label_paid_partnership', 'Paid partnership')}
+            {...register('paid_partnership')}
+          />
+        </div>
+      )}
     </>
   );
 };
@@ -150,46 +176,6 @@ export default withProvider<InstagramDto>({
   SettingsComponent: InstagramCollaborators,
   CustomPreviewComponent: InstagramPreview,
   dto: InstagramDto,
-  checkValidity: async ([firstPost, ...otherPosts] = [], settings) => {
-    if (!firstPost?.length) {
-      return 'Should have at least one media';
-    }
-    if (settings?.is_trial_reel) {
-      if ((firstPost?.length ?? 0) > 1) {
-        return 'Trial Reels can only have one video';
-      }
-      const hasVideo = firstPost?.some(
-        (f) => (f?.path?.indexOf?.('mp4') ?? -1) > -1
-      );
-      if (!hasVideo) {
-        return 'Trial Reels must be a video';
-      }
-    }
-    const checkVideosLength = await Promise.all(
-      firstPost
-        ?.filter((f) => (f?.path?.indexOf?.('mp4') ?? -1) > -1)
-        ?.flatMap((p) => p?.path)
-        ?.map((p) => {
-          return new Promise<number>((res) => {
-            const video = document.createElement('video');
-            video.preload = 'metadata';
-            video.src = p;
-            video.addEventListener('loadedmetadata', () => {
-              res(video.duration);
-            });
-          });
-        }) ?? []
-    );
-    for (const video of checkVideosLength) {
-      if (video > 60 && settings?.post_type === 'story') {
-        return 'Stories should be maximum 60 seconds';
-      }
-      if (video > 180 && settings?.post_type === 'post') {
-        return 'Reel should be maximum 180 seconds';
-      }
-    }
-    return true;
-  },
   maximumCharacters: 2200,
   comments: 'no-media'
 });

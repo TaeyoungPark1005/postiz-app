@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -11,7 +12,6 @@ import {
   Res,
   UploadedFile,
   UseInterceptors,
-  UsePipes,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
@@ -21,13 +21,16 @@ import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/me
 import { ApiTags } from '@nestjs/swagger';
 import handleR2Upload from '@gitroom/nestjs-libraries/upload/r2.uploader';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { CustomFileValidationPipe } from '@gitroom/nestjs-libraries/upload/custom.upload.validation';
+import { streamUploadOptions } from '@gitroom/nestjs-libraries/upload/multer.stream.engine';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/save.media.information.dto';
 import { VideoDto } from '@gitroom/nestjs-libraries/dtos/videos/video.dto';
 import { VideoFunctionDto } from '@gitroom/nestjs-libraries/dtos/videos/video.function.dto';
-import { CaptionUploadService } from '@gitroom/nestjs-libraries/upload/captions/caption-upload.service';
+import {
+  CaptionUploadService,
+  captionUploadOptions,
+} from '@gitroom/nestjs-libraries/upload/captions/caption-upload.service';
 
 @ApiTags('Media')
 @Controller('/media')
@@ -71,11 +74,34 @@ export class MediaController {
       return false;
     }
 
-    return {
-      output:
-        (isPicturePrompt ? '' : 'data:image/png;base64,') +
-        (await this._mediaService.generateImage(prompt, org, isPicturePrompt)),
-    };
+    try {
+      const image = await this._mediaService.generateImage(
+        prompt,
+        org,
+        isPicturePrompt
+      );
+
+      // only the design editor calls this route directly, and it keeps the
+      // image on its canvas until the design is saved
+      if (!isPicturePrompt) {
+        await this._subscriptionService.setCreditSource(
+          org.id,
+          image.creditId,
+          'design_editor'
+        );
+      }
+
+      return {
+        output: 'data:image/png;base64,' + image.output,
+        creditId: image.creditId,
+      };
+    } catch (err) {
+      // the last credit went to a request that was running at the same moment
+      if (err instanceof HttpException && err.getStatus() === 402) {
+        return false;
+      }
+      throw err;
+    }
   }
 
   @Post('/generate-image-with-prompt')
@@ -97,7 +123,7 @@ export class MediaController {
       throw new HttpException('Upload location is missing', 400);
     }
 
-    return this._mediaService.saveFileForUser(
+    const media = await this._mediaService.saveFileForUser(
       org,
       user,
       fileName,
@@ -105,55 +131,40 @@ export class MediaController {
       undefined,
       workspaceId
     );
+    await this._subscriptionService.linkCreditsToMedia(
+      org.id,
+      [image.creditId],
+      media.id
+    );
+
+    return media;
   }
 
   @Post('/upload-server')
-  @UseInterceptors(FileInterceptor('file'))
-  @UsePipes(new CustomFileValidationPipe())
+  @UseInterceptors(FileInterceptor('file', streamUploadOptions()))
   async uploadServer(
     @GetOrgFromRequest() org: Organization,
     @GetUserFromRequest() user: User,
     @UploadedFile() file: Express.Multer.File,
     @Body('workspaceId') workspaceId?: string
   ) {
-    const originalName = file?.originalname || '';
-    const uploadedFile = await this.storage.uploadFile(file);
+    if (!file) {
+      throw new BadRequestException('No file provided');
+    }
     return this._mediaService.saveFileForUser(
       org,
       user,
-      uploadedFile.originalname,
-      uploadedFile.path,
-      originalName,
+      file.filename,
+      file.path,
+      file.originalname,
       workspaceId
     );
   }
 
   @Post('/upload-caption')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', captionUploadOptions))
   uploadCaption(@UploadedFile('file') file: Express.Multer.File) {
     return this._captionUploadService.upload(file);
-  }
-
-  @Post('/save-media')
-  async saveMedia(
-    @GetOrgFromRequest() org: Organization,
-    @GetUserFromRequest() user: User,
-    @Req() req: Request,
-    @Body('name') name: string,
-    @Body('originalName') originalName: string,
-    @Body('workspaceId') workspaceId?: string
-  ) {
-    if (!name) {
-      return false;
-    }
-    return this._mediaService.saveFileForUser(
-      org,
-      user,
-      name,
-      process.env.CLOUDFLARE_BUCKET_URL + '/' + name,
-      originalName || undefined,
-      workspaceId
-    );
   }
 
   @Post('/information')
@@ -165,30 +176,42 @@ export class MediaController {
   }
 
   @Post('/upload-simple')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', streamUploadOptions()))
   async uploadSimple(
     @GetOrgFromRequest() org: Organization,
     @GetUserFromRequest() user: User,
     @UploadedFile('file') file: Express.Multer.File,
     @Body('preventSave') preventSave: string = 'false',
+    @Body('creditIds') creditIds?: string,
     @Body('workspaceId') workspaceId?: string
   ) {
-    const originalName = file.originalname;
-    const getFile = await this.storage.uploadFile(file);
-
-    if (preventSave === 'true') {
-      const { path } = getFile;
-      return { path };
+    if (!file) {
+      throw new BadRequestException('No file provided');
     }
 
-    return this._mediaService.saveFileForUser(
+    if (preventSave === 'true') {
+      return { path: file.path };
+    }
+
+    const media = await this._mediaService.saveFileForUser(
       org,
       user,
-      getFile.originalname,
-      getFile.path,
-      originalName,
+      file.filename,
+      file.path,
+      file.originalname,
       workspaceId
     );
+
+    // the AI images the design editor generated and kept in this design
+    if (creditIds) {
+      await this._subscriptionService.linkCreditsToMedia(
+        org.id,
+        creditIds.split(','),
+        media.id
+      );
+    }
+
+    return media;
   }
 
   @Post('/:endpoint')
@@ -199,8 +222,9 @@ export class MediaController {
     @Res() res: Response,
     @Param('endpoint') endpoint: string
   ) {
-    const upload = await handleR2Upload(endpoint, req, res);
-    if (endpoint !== 'complete-multipart-upload') {
+    const upload = await handleR2Upload(endpoint, req, res, org.id);
+    // a rejected or failed completion has already answered with its own status
+    if (endpoint !== 'complete-multipart-upload' || res.headersSent) {
       return upload;
     }
 
@@ -215,7 +239,7 @@ export class MediaController {
     const originalName = req.body?.file?.name;
     const workspaceId = req.body?.file?.meta?.workspaceId;
 
-    const saveFile = await this._mediaService.saveFileForUser(
+    const saveFile = await this._mediaService.saveUploadedFileForUser(
       org,
       user,
       name,
@@ -227,14 +251,29 @@ export class MediaController {
     res.status(200).json({ ...upload, saved: saveFile });
   }
 
+  @Get('/:id/status')
+  getMediaStatus(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._mediaService.getMediaStatus(org.id, id);
+  }
+
   @Get('/')
   getMedia(
     @GetOrgFromRequest() org: Organization,
     @GetUserFromRequest() user: User,
     @Query('page') page: number,
+    @Query('search') search?: string,
     @Query('workspaceId') workspaceId?: string
   ) {
-    return this._mediaService.getMedia(org, user, page, workspaceId);
+    return this._mediaService.getMediaForUser(
+      org,
+      user,
+      page,
+      search,
+      workspaceId
+    );
   }
 
   @Get('/video-options')

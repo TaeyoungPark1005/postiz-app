@@ -1,13 +1,18 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { YoutubeCaptionSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/youtube.settings.dto';
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
+import {
+  EncryptionService,
+  integrationEncryptedFields,
+} from '@gitroom/nestjs-libraries/services/encryption.service';
 
 @Injectable()
 export class YoutubeCaptionRepository {
   constructor(
     private readonly prisma: PrismaRepository<
       'post' | 'youtubeCaptionTrack'
-    >
+    >,
+    private readonly encryptionService: EncryptionService
   ) {}
 
   private async requirePost(postId: string, organizationId: string) {
@@ -77,11 +82,26 @@ export class YoutubeCaptionRepository {
     });
   }
 
-  getUploadTask(trackId: string) {
-    return this.prisma.model.youtubeCaptionTrack.findUnique({
+  // 채널 토큰은 저장된 형태(암호화됐을 수 있음)로 나오므로 여기서 풀어 준다
+  async getUploadTask(trackId: string) {
+    const track = await this.prisma.model.youtubeCaptionTrack.findUnique({
       where: { id: trackId },
       include: { post: { include: { integration: true } } },
     });
+    if (!track?.post?.integration) {
+      return track;
+    }
+
+    return {
+      ...track,
+      post: {
+        ...track.post,
+        integration: await this.encryptionService.decryptFields(
+          track.post.integration,
+          integrationEncryptedFields
+        ),
+      },
+    };
   }
 
   markUploading(trackId: string) {

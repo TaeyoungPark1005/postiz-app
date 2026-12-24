@@ -110,7 +110,8 @@ export class YoutubeCaptionService {
           .getRawClient()
           .workflow.start('youtubeCaptionWorkflow', {
             args: [{ trackId: track.id }],
-            taskQueue: 'youtube',
+            // 플랫폼 큐 워커는 액티비티만 돌린다. 워크플로는 main 큐에서만 실행된다
+            taskQueue: 'main',
             workflowId: youtubeCaptionWorkflowId(
               track.postId,
               track.language,

@@ -1,5 +1,5 @@
 ---
-name: "Code Quality  Analysis"
+name: "Code Quality Analysis"
 
 on:
   push:
@@ -10,8 +10,11 @@ on:
       - '!apps/docs/**'
       - libraries/**
 
+
 jobs:
   analyze:
+    # code scanning on a private repository needs a paid add-on
+    if: ${{ !github.event.repository.private }}
     name: Analyze (${{ matrix.language }})
 
     runs-on: 'ubuntu-latest'

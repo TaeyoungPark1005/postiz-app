@@ -19,6 +19,17 @@ interface SnapshotInput {
   ageBucket?: AnalyticsAgeBucket;
 }
 
+// 이 응답은 브라우저까지 그대로 나가므로 토큰 열은 절대 포함하지 않는다
+const publicIntegrationSelect = {
+  id: true,
+  name: true,
+  picture: true,
+  providerIdentifier: true,
+  profile: true,
+  disabled: true,
+  refreshNeeded: true,
+} as const;
+
 @Injectable()
 export class WorkspaceAnalyticsRepository {
   constructor(
@@ -88,7 +99,7 @@ export class WorkspaceAnalyticsRepository {
         members: true,
         channels: {
           include: {
-            integration: true,
+            integration: { select: publicIntegrationSelect },
           },
         },
       },
@@ -146,7 +157,7 @@ export class WorkspaceAnalyticsRepository {
         displayName,
       },
       include: {
-        integration: true,
+        integration: { select: publicIntegrationSelect },
       },
     });
   }

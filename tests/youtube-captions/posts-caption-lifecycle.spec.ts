@@ -28,6 +28,7 @@ describe('PostsService YouTube caption lifecycle', () => {
   it('persists pending captions before starting the video workflow', async () => {
     const callOrder: string[] = [];
     const postRepository = {
+      countPostsOfOtherOrganizations: jest.fn().mockResolvedValue(0),
       createOrUpdatePost: jest.fn(async () => {
         callOrder.push('post-created');
         return { posts: [{ id: 'post-1', state: 'QUEUE' }] };
@@ -43,7 +44,9 @@ describe('PostsService YouTube caption lifecycle', () => {
       _postRepository: postRepository,
       _captionService: captionService,
       _shortLinkService: {},
+      _integrationManager: { getSocialIntegration: (): undefined => undefined },
     });
+    service.detachStaleAnchors = jest.fn();
     service.startWorkflow = jest.fn(async () => {
       callOrder.push('video-workflow-started');
     });
@@ -59,7 +62,7 @@ describe('PostsService YouTube caption lifecycle', () => {
       },
     ];
 
-    await service.createPost('org-1', youtubePostBody(captions) as any);
+    await service.createPost('org-1', youtubePostBody(captions) as any, 'WEB');
     await Promise.resolve();
 
     expect(captionService.syncPending).toHaveBeenCalledWith(
@@ -77,6 +80,7 @@ describe('PostsService YouTube caption lifecycle', () => {
 
   it('does not add caption work for existing YouTube posts without captions', async () => {
     const postRepository = {
+      countPostsOfOtherOrganizations: jest.fn().mockResolvedValue(0),
       createOrUpdatePost: jest
         .fn()
         .mockResolvedValue({ posts: [{ id: 'post-1', state: 'QUEUE' }] }),
@@ -87,10 +91,12 @@ describe('PostsService YouTube caption lifecycle', () => {
       _postRepository: postRepository,
       _captionService: captionService,
       _shortLinkService: {},
+      _integrationManager: { getSocialIntegration: (): undefined => undefined },
     });
+    service.detachStaleAnchors = jest.fn();
     service.startWorkflow = jest.fn().mockResolvedValue(undefined);
 
-    await service.createPost('org-1', youtubePostBody() as any);
+    await service.createPost('org-1', youtubePostBody() as any, 'WEB');
 
     expect(captionService.syncPending).not.toHaveBeenCalled();
     expect(service.startWorkflow).toHaveBeenCalledTimes(1);
@@ -104,6 +110,7 @@ describe('PostsController YouTube caption routes', () => {
       retryFailed: jest.fn(),
     };
     const controller = new PostsController(
+      {} as any,
       {} as any,
       {} as any,
       {} as any,
@@ -122,6 +129,7 @@ describe('PostsController YouTube caption routes', () => {
       retryFailed: jest.fn().mockResolvedValue([{ id: 'track-en' }]),
     };
     const controller = new PostsController(
+      {} as any,
       {} as any,
       {} as any,
       {} as any,

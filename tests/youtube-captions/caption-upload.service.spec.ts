@@ -112,15 +112,13 @@ describe('validateSrtFile', () => {
 
 describe('CaptionUploadService', () => {
   it('validates before upload, forces SRT MIME, and returns stable metadata', async () => {
-    const uploadFile = jest.fn(async (file: Express.Multer.File) => ({
+    const uploadCaption = jest.fn(async (file: Express.Multer.File) => ({
       path: 'https://postiz.example/uploads/2026/08/09/random.srt',
       originalname: file.originalname,
     }));
-    const storage: IUploadProvider = {
-      uploadFile,
-      uploadSimple: jest.fn(),
-      removeFile: jest.fn(),
-    };
+    const storage = {
+      uploadCaption,
+    } as unknown as IUploadProvider;
     const service = new CaptionUploadService(storage);
     const file = makeFile();
 
@@ -130,7 +128,7 @@ describe('CaptionUploadService', () => {
       size: Buffer.byteLength(validSrt),
       mimeType: 'application/x-subrip',
     });
-    expect(uploadFile).toHaveBeenCalledWith(
+    expect(uploadCaption).toHaveBeenCalledWith(
       expect.objectContaining({
         originalname: 'story.en.srt',
         mimetype: 'application/x-subrip',
@@ -140,16 +138,14 @@ describe('CaptionUploadService', () => {
   });
 
   it('does not call storage when validation fails', async () => {
-    const storage: IUploadProvider = {
-      uploadFile: jest.fn(),
-      uploadSimple: jest.fn(),
-      removeFile: jest.fn(),
-    };
+    const storage = {
+      uploadCaption: jest.fn(),
+    } as unknown as IUploadProvider;
     const service = new CaptionUploadService(storage);
 
     await expect(
       service.upload(makeFile({ originalname: 'story.txt' }))
     ).rejects.toThrow('Caption file must use the .srt extension');
-    expect(storage.uploadFile).not.toHaveBeenCalled();
+    expect(storage.uploadCaption).not.toHaveBeenCalled();
   });
 });

@@ -4,12 +4,16 @@ import {
   IsBoolean,
   IsDefined,
   IsIn,
+  IsNumber,
   IsString,
+  Max,
+  Min,
   ValidateNested,
   IsOptional,
   MaxLength,
 } from 'class-validator';
 import { MediaDto } from '@gitroom/nestjs-libraries/dtos/media/media.dto';
+import { JSONSchema } from 'class-validator-jsonschema';
 
 export class Collaborators {
   @IsDefined()
@@ -25,6 +29,37 @@ export class InstagramUserTag {
   label: string;
 }
 
+export class InstagramAudio {
+  @IsDefined()
+  @IsString()
+  id: string;
+
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  artist?: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  audio_volume?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  video_volume?: number;
+}
 export class InstagramDto {
   @IsIn(['post', 'story'])
   @IsDefined()
@@ -68,9 +103,24 @@ export class InstagramDto {
   @MaxLength(1000)
   alt_text?: string;
 
-  // AI 생성 표시(is_ai_generated). 게시물에 "AI 정보" 라벨이 붙는다.
-  // 게시 뒤에는 API 로 바꿀 수 없으므로 컨테이너 생성 때 넘긴다.
+  @Type(() => InstagramAudio)
+  @ValidateNested()
+  @IsOptional()
+  audio?: InstagramAudio;
+
   @IsOptional()
   @IsBoolean()
+  @JSONSchema({
+    description:
+      'Labels the post as AI generated (Instagram shows the "AI info" label). Works for posts, reels, carousels and stories.',
+  })
   made_with_ai?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  @JSONSchema({
+    description:
+      'Adds the "Paid partnership" label to the post. Only for Instagram channels connected with Facebook Business (provider "instagram"); ignored for Instagram Standalone. Requires branded content tools to be enabled on the Instagram account.',
+  })
+  paid_partnership?: boolean;
 }

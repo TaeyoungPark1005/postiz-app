@@ -11,7 +11,8 @@ export type PendingYoutubeCaption = {
 
 type CaptionChildOptions = {
   workflowId: string;
-  taskQueue: 'youtube';
+  // 플랫폼 큐 워커는 액티비티만 돌린다. 워크플로는 main 큐에서만 실행된다
+  taskQueue: 'main';
   parentClosePolicy: 'ABANDON';
 };
 
@@ -49,7 +50,7 @@ export const completePostAndStartYoutubeCaptions = async (input: {
             track.language,
             track.retryGeneration
           ),
-          taskQueue: 'youtube',
+          taskQueue: 'main',
           parentClosePolicy: 'ABANDON',
         });
       } catch {

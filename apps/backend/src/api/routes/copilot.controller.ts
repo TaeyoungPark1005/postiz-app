@@ -26,10 +26,20 @@ export type ChannelsContext = {
   ui: string;
 };
 
+// the copilot runtime writes its own CORS headers on the response, keep them aligned with main.ts
+const copilotCors = () => ({
+  origin: [
+    process.env.FRONTEND_URL,
+    'http://localhost:6274',
+  ],
+  credentials: !process.env.NOT_SECURED,
+});
+
 @Controller('/copilot')
 export class CopilotController {
   constructor(private _subscriptionService: SubscriptionService) {}
   @Post('/chat')
+  @CheckPolicies([AuthorizationActions.Create, Sections.AI])
   chatAgent(@Req() req: Request, @Res() res: Response) {
     if (
       process.env.OPENAI_API_KEY === undefined ||
@@ -41,9 +51,10 @@ export class CopilotController {
 
     const copilotRuntimeHandler = copilotRuntimeNodeHttpEndpoint({
       endpoint: '/copilot/chat',
+      cors: copilotCors(),
       runtime: new CopilotRuntime(),
       serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-4.1',
+        model: 'gpt-6.2-sol',
       }),
     });
 
@@ -67,7 +78,8 @@ export class CopilotController {
   @Get('/credits')
   calculateCredits(
     @GetOrgFromRequest() organization: Organization,
-    @Query('type') type: 'ai_images' | 'ai_videos'
+    @Query('type')
+    type: 'ai_images' | 'ai_videos' | 'clipping_minutes'
   ) {
     return this._subscriptionService.checkCredits(
       organization,

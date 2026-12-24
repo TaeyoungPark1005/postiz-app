@@ -14,8 +14,13 @@ import {
   MaxLength,
   Min,
   MinLength,
+  registerDecorator,
   Validate,
   ValidateNested,
+  ValidationArguments,
+  ValidationOptions,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
 } from 'class-validator';
 import { MediaDto } from '@gitroom/nestjs-libraries/dtos/media/media.dto';
 import { Transform, Type } from 'class-transformer';
@@ -24,6 +29,46 @@ import {
   IsTrustedCaptionPathConstraint,
   normalizeBcp47Language,
 } from './youtube-caption.validators';
+import { JSONSchema } from 'class-validator-jsonschema';
+
+// YouTube caps the combined length of all tags at 500 characters.
+// Tags containing whitespace are wrapped in quotes by YouTube, which adds
+// two extra characters per tag toward that limit.
+export const YOUTUBE_TAGS_MAX_LENGTH = 500;
+
+export function getYoutubeTagsLength(tags: YoutubeTagsSettings[]): number {
+  return (tags ?? []).reduce((total, tag) => {
+    const label = tag?.label ?? '';
+    return total + label.length + (/\s/.test(label) ? 2 : 0);
+  }, 0);
+}
+
+@ValidatorConstraint({ name: 'IsYoutubeTagsLength', async: false })
+export class IsYoutubeTagsLengthConstraint
+  implements ValidatorConstraintInterface
+{
+  validate(value: unknown, _args: ValidationArguments): boolean {
+    if (!Array.isArray(value)) {
+      return true;
+    }
+    return getYoutubeTagsLength(value) <= YOUTUBE_TAGS_MAX_LENGTH;
+  }
+
+  defaultMessage(_args: ValidationArguments): string {
+    return `The maximum allowed is ${YOUTUBE_TAGS_MAX_LENGTH} characters in total for all tags.`;
+  }
+}
+
+export function IsYoutubeTagsLength(validationOptions?: ValidationOptions) {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      target: object.constructor,
+      propertyName,
+      options: validationOptions,
+      validator: IsYoutubeTagsLengthConstraint,
+    });
+  };
+}
 
 export class YoutubeTagsSettings {
   @IsString()
@@ -72,8 +117,10 @@ export class YoutubeCaptionSettingsDto {
 }
 
 export class YoutubeSettingsDto {
+  // YouTube's own limits only (title 1-100 characters), the Required Minimum
+  // Functionality does not allow more
   @IsString()
-  @MinLength(2)
+  @MinLength(1)
   @MaxLength(100)
   @IsDefined()
   title: string;
@@ -115,7 +162,8 @@ export class YoutubeSettingsDto {
 
   @IsArray()
   @IsOptional()
-  @ValidateNested()
+  @ValidateNested({ each: true })
+  @IsYoutubeTagsLength()
   @Type(() => YoutubeTagsSettings)
   tags: YoutubeTagsSettings[];
 
@@ -128,4 +176,12 @@ export class YoutubeSettingsDto {
   @ValidateNested({ each: true })
   @Type(() => YoutubeCaptionSettingsDto)
   captions?: YoutubeCaptionSettingsDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  @JSONSchema({
+    description:
+      'Discloses that the video has realistic altered or AI generated content (YouTube shows its altered or synthetic content label). YouTube asks for it only when the content looks realistic, not for animation or clearly unrealistic content.',
+  })
+  made_with_ai?: boolean;
 }

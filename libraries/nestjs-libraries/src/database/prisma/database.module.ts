@@ -16,12 +16,28 @@ import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/me
 import { MediaRepository } from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
 import { NotificationsRepository } from '@gitroom/nestjs-libraries/database/prisma/notifications/notifications.repository';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
+import { EncryptionService } from '@gitroom/nestjs-libraries/services/encryption.service';
 import { StripeService } from '@gitroom/nestjs-libraries/services/stripe.service';
+import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
+import { PaymentProviderManager } from '@gitroom/nestjs-libraries/services/payment/payment.provider.manager';
+import { RevenueCatProvider } from '@gitroom/nestjs-libraries/services/payment/providers/revenuecat.provider';
+import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
+import { AttributionProviderManager } from '@gitroom/nestjs-libraries/services/attribution/attribution.provider.manager';
+import { LeadJourneyProvider } from '@gitroom/nestjs-libraries/services/attribution/providers/leadjourney.provider';
 import { ExtractContentService } from '@gitroom/nestjs-libraries/openai/extract.content.service';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
+import { DeepgramService } from '@gitroom/nestjs-libraries/deepgram/deepgram.service';
+import { ClippingService } from '@gitroom/nestjs-libraries/database/prisma/clipping/clipping.service';
+import { ClippingRepository } from '@gitroom/nestjs-libraries/database/prisma/clipping/clipping.repository';
+import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+import { AutomationRepository } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.repository';
 import { AgenciesService } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.service';
 import { AgenciesRepository } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.repository';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
+import { PixelProviderManager } from '@gitroom/nestjs-libraries/track/pixel.provider.manager';
+import { FacebookPixelProvider } from '@gitroom/nestjs-libraries/track/providers/facebook.pixel.provider';
+import { XPixelProvider } from '@gitroom/nestjs-libraries/track/providers/x.pixel.provider';
+import { LinkedInPixelProvider } from '@gitroom/nestjs-libraries/track/providers/linkedin.pixel.provider';
 import { ShortLinkService } from '@gitroom/nestjs-libraries/short-linking/short.link.service';
 import { WebhooksRepository } from '@gitroom/nestjs-libraries/database/prisma/webhooks/webhooks.repository';
 import { WebhooksService } from '@gitroom/nestjs-libraries/database/prisma/webhooks/webhooks.service';
@@ -45,6 +61,10 @@ import { WorkspaceAnalyticsService } from '@gitroom/nestjs-libraries/database/pr
 import { PostAnalyticsService } from '@gitroom/nestjs-libraries/database/prisma/workspace-analytics/post-analytics.service';
 import { YoutubeCaptionRepository } from '@gitroom/nestjs-libraries/database/prisma/youtube-captions/youtube-caption.repository';
 import { YoutubeCaptionService } from '@gitroom/nestjs-libraries/database/prisma/youtube-captions/youtube-caption.service';
+import { ErrorsRepository } from '@gitroom/nestjs-libraries/database/prisma/errors/errors.repository';
+import { ErrorsService } from '@gitroom/nestjs-libraries/database/prisma/errors/errors.service';
+import { AdminStatsRepository } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
+import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
 
 @Global()
 @Module({
@@ -69,6 +89,12 @@ import { YoutubeCaptionService } from '@gitroom/nestjs-libraries/database/prisma
     PostsService,
     PostsRepository,
     StripeService,
+    PaymentService,
+    PaymentProviderManager,
+    RevenueCatProvider,
+    AttributionService,
+    AttributionProviderManager,
+    LeadJourneyProvider,
     SignatureRepository,
     AutopostRepository,
     AutopostService,
@@ -81,9 +107,19 @@ import { YoutubeCaptionService } from '@gitroom/nestjs-libraries/database/prisma
     RefreshIntegrationService,
     ExtractContentService,
     OpenaiService,
+    DeepgramService,
+    ClippingService,
+    ClippingRepository,
+    AutomationService,
+    AutomationRepository,
     FalService,
     EmailService,
+    EncryptionService,
     TrackService,
+    PixelProviderManager,
+    FacebookPixelProvider,
+    XPixelProvider,
+    LinkedInPixelProvider,
     ShortLinkService,
     SetsService,
     SetsRepository,
@@ -99,6 +135,10 @@ import { YoutubeCaptionService } from '@gitroom/nestjs-libraries/database/prisma
     PostAnalyticsService,
     YoutubeCaptionRepository,
     YoutubeCaptionService,
+    ErrorsRepository,
+    ErrorsService,
+    AdminStatsRepository,
+    AdminStatsService,
   ],
   get exports() {
     return this.providers;

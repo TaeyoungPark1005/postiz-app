@@ -1,6 +1,6 @@
 'use client';
 
-import { ChartSocial } from '@gitroom/frontend/components/analytics/chart-social';
+import { ChartSocial } from './chart-social';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import type {
   AnalyticsCardSummary,
